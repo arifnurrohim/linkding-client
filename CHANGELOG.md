@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.7] - 2026-12-04
+
+### Added
+
+- Swipe a bookmark left or right to select it for bulk actions.
+- **Do nothing** option for single tap and long press gestures.
+- Renamed the app to **LinkDing-Client**.
+
+## [1.0.6] - 2026-12-04
+
+### Added
+
+- **Open with** support: choose a browser/app each time a link is opened, via a
+  setting or a configurable gesture.
+- Configurable **single tap** and **long press** actions for bookmarks: open
+  link, open with, select bookmarks, or show the actions menu.
+- **Multi-select** bookmarks with a contextual bar for bulk add tags, bulk edit
+  (read/unread, archive/unarchive), and bulk delete.
+
+### Fixed
+
+- Long-pressing a bookmark with **Select bookmarks** now stays selected instead
+  of toggling back immediately.
+- **Open with** now lists every installed app that can open the link, instead of
+  only the default browser.
+
 ## [1.0.5] - 2026-11-19
 
 ### Added
@@ -73,6 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Four Catppuccin flavors and fourteen accent colors with live preview.
 - Optional favicons and self-signed certificate support.
 
+[1.0.7]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.6...v1.0.7
+[1.0.6]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.2...v1.0.3

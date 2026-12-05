@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg">
-  <img alt="Version 1.0.5" src="https://img.shields.io/badge/version-1.0.5-cba6f7">
+  <img alt="Version 1.0.7" src="https://img.shields.io/badge/version-1.0.7-cba6f7">
 </p>
 
 LinkDing is a small, dependency-light Android app for browsing and managing a
@@ -40,6 +40,10 @@ with favicons, tags, relative dates, and clear unread/shared/archived badges.
 - Duplicate-URL detection through the Linkding check endpoint.
 - Bookmark actions: open in browser, edit, mark read/unread, archive,
   unarchive, share, copy link, and delete.
+- Open links with a chosen browser/app, or configure tap and long-press
+  gestures, including **Do nothing**.
+- Multi-select bookmarks for bulk tag, archive, read-state, and delete actions,
+  or swipe a bookmark left or right to select it.
 - Receive links from Android's share sheet.
 - **QuickSave** share target to save a link without opening the editor, with
   configurable unread/shared/archived defaults.

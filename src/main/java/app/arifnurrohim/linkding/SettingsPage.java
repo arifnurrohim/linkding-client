@@ -13,6 +13,7 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class SettingsPage {
@@ -101,6 +102,24 @@ public class SettingsPage {
                     }
                 }));
         addCard(behavior);
+
+        section("Gestures");
+        LinearLayout gestures = card();
+        gestures.setPadding(Ui.dp(activity, 15), Ui.dp(activity, 4),
+                Ui.dp(activity, 15), Ui.dp(activity, 4));
+        gestures.addView(toggleRow(Icons.OPEN_IN_NEW, "Ask which app opens links",
+                "Show the Open with chooser for every link",
+                Prefs.askBrowser(activity), new ToggleAction() {
+                    @Override
+                    public void onChanged(boolean value) {
+                        Prefs.setAskBrowser(activity, value);
+                    }
+                }));
+        gestures.addView(innerDivider());
+        gestures.addView(gestureRow(true));
+        gestures.addView(innerDivider());
+        gestures.addView(gestureRow(false));
+        addCard(gestures);
 
         section("QuickSave");
         LinearLayout quickSave = card();
@@ -217,8 +236,8 @@ public class SettingsPage {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         appLabelsParams.leftMargin = Ui.dp(activity, 12);
         appRow.addView(appLabels, appLabelsParams);
-        appLabels.addView(Ui.text(activity, "LinkDing", 17f, p.text, true));
-        TextView version = Ui.text(activity, "Version 1.0.5 · app.arifnurrohim.linkding",
+        appLabels.addView(Ui.text(activity, "LinkDing-Client", 17f, p.text, true));
+        TextView version = Ui.text(activity, "Version 1.0.7 · app.arifnurrohim.linkding",
                 11.5f, p.overlay1);
         LinearLayout.LayoutParams versionParams = Ui.lp(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -392,7 +411,7 @@ public class SettingsPage {
         iconParams.rightMargin = Ui.dp(activity, 9);
         top.addView(icon, iconParams);
 
-        TextView title = Ui.text(activity, "Catppuccin in LinkDing", 16f, p.text, true);
+        TextView title = Ui.text(activity, "Catppuccin in LinkDing-Client", 16f, p.text, true);
         title.setSingleLine(true);
         top.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -577,6 +596,54 @@ public class SettingsPage {
             }
         });
         return row;
+    }
+
+    private View gestureRow(final boolean tap) {
+        String action = tap ? Prefs.getTapAction(activity) : Prefs.getLongPressAction(activity);
+        return actionRow(tap ? Icons.OPEN_IN_NEW : Icons.MORE,
+                tap ? "Single tap" : "Long press",
+                actionLabel(action), new Runnable() {
+                    @Override
+                    public void run() {
+                        showGestureSheet(tap);
+                    }
+                });
+    }
+
+    private static String actionLabel(String key) {
+        if ("open_with".equals(key)) return "Open with…";
+        if ("select".equals(key)) return "Select bookmarks";
+        if ("menu".equals(key)) return "Actions menu";
+        if ("none".equals(key)) return "Do nothing";
+        return "Open link";
+    }
+
+    private void showGestureSheet(final boolean tap) {
+        final String[] keys = {"open", "open_with", "select", "menu", "none"};
+        final String[] labels = {"Open link", "Open with…", "Select bookmarks",
+                "Actions menu", "Do nothing"};
+        final int[] icons = {Icons.OPEN_IN_NEW, Icons.SHARE, Icons.CHECK_CIRCLE,
+                Icons.MORE, Icons.CLOSE};
+        String current = tap ? Prefs.getTapAction(activity) : Prefs.getLongPressAction(activity);
+        List<Dialogs.Item> items = new ArrayList<>();
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            boolean selected = key.equals(current);
+            items.add(new Dialogs.Item(icons[i], labels[i] + (selected ? "   ✓" : ""),
+                    selected ? accent : p.text, false, new Runnable() {
+                @Override
+                public void run() {
+                    if (tap) {
+                        Prefs.setTapAction(activity, key);
+                    } else {
+                        Prefs.setLongPressAction(activity, key);
+                    }
+                    activity.restartAtTab(2);
+                }
+            }));
+        }
+        Dialogs.sheet(activity, tap ? "Single tap" : "Long press",
+                "Choose what happens when you use this gesture on a bookmark", items);
     }
 
     private View actionRow(int iconCode, String title, String subtitle,

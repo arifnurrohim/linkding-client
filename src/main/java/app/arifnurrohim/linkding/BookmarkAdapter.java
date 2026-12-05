@@ -2,9 +2,12 @@ package app.arifnurrohim.linkding;
 
 import android.content.Context;
 import android.graphics.Outline;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.BaseAdapter;
@@ -20,6 +23,12 @@ public class BookmarkAdapter extends BaseAdapter {
         void onOpen(Bookmark bookmark);
 
         void onMenu(Bookmark bookmark, View anchor);
+
+        void onLongPress(Bookmark bookmark, View anchor);
+
+        void onSwipeSelect(Bookmark bookmark);
+
+        void onToggleSelection(Bookmark bookmark);
     }
 
     private final Context context;
@@ -29,6 +38,12 @@ public class BookmarkAdapter extends BaseAdapter {
     private final int accent;
     private final int blue;
     private final int green;
+    private final int swipeThreshold;
+    private final int touchSlop;
+    private java.util.Set<Integer> selectedIds = java.util.Collections.emptySet();
+    private boolean selectionMode;
+    private long lastLongPressTime;
+    private int lastLongPressId = -1;
 
     public BookmarkAdapter(Context context, List<Bookmark> bookmarks, Listener listener) {
         this.context = context;
@@ -38,6 +53,15 @@ public class BookmarkAdapter extends BaseAdapter {
         this.accent = Catppuccin.accentColor(context);
         this.blue = p.blue;
         this.green = p.green;
+        this.swipeThreshold = Ui.dp(context, 56);
+        this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+    }
+
+    public void setSelection(java.util.Set<Integer> ids, boolean selecting) {
+        this.selectedIds = ids == null
+                ? java.util.Collections.<Integer>emptySet() : ids;
+        this.selectionMode = selecting;
+        notifyDataSetChanged();
     }
 
     @Override
@@ -67,6 +91,7 @@ public class BookmarkAdapter extends BaseAdapter {
         }
 
         final Bookmark bookmark = getItem(position);
+        final ViewHolder vh = holder;
         holder.title.setText(bookmark.displayTitle());
         holder.url.setText(bookmark.readableUrl());
         String description = bookmark.displayDescription();
@@ -111,23 +136,98 @@ public class BookmarkAdapter extends BaseAdapter {
         holder.sharedBadge.setVisibility(bookmark.shared ? View.VISIBLE : View.GONE);
         holder.archivedBadge.setVisibility(bookmark.archived ? View.VISIBLE : View.GONE);
 
+        boolean selected = selectionMode && selectedIds.contains(bookmark.id);
+        holder.card.setBackground(Ui.roundedStroke(context, p.surface0,
+                selected ? accent : p.surface1, selected ? 2f : 1f, 16));
+        holder.check.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
+        if (selectionMode) {
+            holder.check.setText(new String(Character.toChars(
+                    selected ? Icons.CHECK_CIRCLE : Icons.RADIO_UNCHECKED)));
+            holder.check.setTextColor(selected ? accent : p.overlay0);
+        }
+
+        holder.card.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        vh.ignoreClick = false;
+                        vh.downX = event.getX();
+                        vh.downY = event.getY();
+                        vh.swiping = false;
+                        break;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getX() - vh.downX;
+                        float dy = event.getY() - vh.downY;
+                        if (!vh.swiping && Math.abs(dx) > touchSlop
+                                && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                            vh.swiping = true;
+                            v.cancelLongPress();
+                            v.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        break;
+                    }
+                    case MotionEvent.ACTION_UP: {
+                        float dx = event.getX() - vh.downX;
+                        float dy = event.getY() - vh.downY;
+                        boolean swiped = vh.swiping
+                                && Math.abs(dx) > swipeThreshold
+                                && Math.abs(dx) > Math.abs(dy) * 1.5f;
+                        vh.swiping = false;
+                        v.getParent().requestDisallowInterceptTouchEvent(false);
+                        if (swiped) {
+                            vh.ignoreClick = true;
+                            listener.onSwipeSelect(bookmark);
+                            return true;
+                        }
+                        break;
+                    }
+                    case MotionEvent.ACTION_CANCEL:
+                        vh.swiping = false;
+                        v.getParent().requestDisallowInterceptTouchEvent(false);
+                        break;
+                }
+                return false;
+            }
+        });
         holder.card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                listener.onOpen(bookmark);
+                if (vh.ignoreClick) {
+                    vh.ignoreClick = false;
+                    return;
+                }
+                if (selectionMode) {
+                    listener.onToggleSelection(bookmark);
+                } else {
+                    listener.onOpen(bookmark);
+                }
             }
         });
         holder.card.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                listener.onMenu(bookmark, v);
+                long now = SystemClock.uptimeMillis();
+                if (bookmark.id == lastLongPressId && now - lastLongPressTime < 300) {
+                    return true;
+                }
+                lastLongPressId = bookmark.id;
+                lastLongPressTime = now;
+                vh.ignoreClick = true;
+                if (!selectionMode) {
+                    listener.onLongPress(bookmark, v);
+                }
                 return true;
             }
         });
         holder.more.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                listener.onMenu(bookmark, v);
+                if (selectionMode) {
+                    listener.onToggleSelection(bookmark);
+                } else {
+                    listener.onMenu(bookmark, v);
+                }
             }
         });
         holder.card.setContentDescription(bookmark.displayTitle());
@@ -153,6 +253,13 @@ public class BookmarkAdapter extends BaseAdapter {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout top = Ui.horizontal(context);
+
+        holder.check = Ui.icon(context, Icons.RADIO_UNCHECKED, 20f, p.overlay0);
+        holder.check.setGravity(Gravity.CENTER);
+        holder.check.setVisibility(View.GONE);
+        LinearLayout.LayoutParams checkParams = Ui.lp(Ui.dp(context, 26), Ui.dp(context, 26));
+        checkParams.rightMargin = Ui.dp(context, 6);
+        top.addView(holder.check, checkParams);
 
         holder.favicon = new ImageView(context);
         holder.favicon.setBackground(Ui.rounded(context, p.surface1, 5));
@@ -242,6 +349,7 @@ public class BookmarkAdapter extends BaseAdapter {
     static class ViewHolder {
         FrameLayout wrapper;
         LinearLayout card;
+        TextView check;
         ImageView favicon;
         TextView title;
         View unreadDot;
@@ -252,5 +360,9 @@ public class BookmarkAdapter extends BaseAdapter {
         TextView date;
         TextView archivedBadge;
         TextView sharedBadge;
+        boolean ignoreClick;
+        float downX;
+        float downY;
+        boolean swiping;
     }
 }
