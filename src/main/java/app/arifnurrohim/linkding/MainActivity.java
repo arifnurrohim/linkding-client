@@ -1262,6 +1262,20 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
                         bulkSetArchived(targets, false);
                     }
                 }));
+        items.add(new Dialogs.Item(Icons.PUBLIC, "Share", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        bulkSetShared(targets, true);
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.LOCK, "Unshare", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        bulkSetShared(targets, false);
+                    }
+                }));
         items.add(new Dialogs.Item(Icons.DELETE, "Delete", p.red, true,
                 new Runnable() {
                     @Override
@@ -1338,6 +1352,21 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
                     if (!result.ok) failed[0] = true;
                     finishBulkStep(remaining, failed,
                             archived ? "Bookmarks archived" : "Bookmarks unarchived");
+                }
+            });
+        }
+    }
+
+    private void bulkSetShared(final List<Bookmark> targets, final boolean shared) {
+        final int[] remaining = {targets.size()};
+        final boolean[] failed = {false};
+        for (Bookmark bookmark : targets) {
+            api.setShared(bookmark.id, shared, new Api.Callback<Bookmark>() {
+                @Override
+                public void onResult(Api.Result<Bookmark> result) {
+                    if (!result.ok) failed[0] = true;
+                    finishBulkStep(remaining, failed,
+                            shared ? "Bookmarks shared" : "Bookmarks unshared");
                 }
             });
         }

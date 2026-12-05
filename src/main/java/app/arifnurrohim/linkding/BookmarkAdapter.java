@@ -10,6 +10,8 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -92,6 +94,22 @@ public class BookmarkAdapter extends BaseAdapter {
 
         final Bookmark bookmark = getItem(position);
         final ViewHolder vh = holder;
+
+        holder.card.animate().cancel();
+        holder.card.setTranslationX(0f);
+        holder.card.setScaleX(1f);
+        holder.card.setScaleY(1f);
+        holder.swipeLeftHint.animate().cancel();
+        holder.swipeRightHint.animate().cancel();
+        holder.swipeLeftHint.setAlpha(0f);
+        holder.swipeRightHint.setAlpha(0f);
+        holder.swipeLeftHint.setScaleX(0.8f);
+        holder.swipeLeftHint.setScaleY(0.8f);
+        holder.swipeRightHint.setScaleX(0.8f);
+        holder.swipeRightHint.setScaleY(0.8f);
+        holder.boundId = bookmark.id;
+        holder.swipeGeneration++;
+
         holder.title.setText(bookmark.displayTitle());
         holder.url.setText(bookmark.readableUrl());
         String description = bookmark.displayDescription();
@@ -151,6 +169,13 @@ public class BookmarkAdapter extends BaseAdapter {
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        v.animate().cancel();
+                        vh.swipeLeftHint.animate().cancel();
+                        vh.swipeRightHint.animate().cancel();
+                        vh.swipeGeneration++;
+                        v.setTranslationX(0f);
+                        vh.swipeLeftHint.setAlpha(0f);
+                        vh.swipeRightHint.setAlpha(0f);
                         vh.ignoreClick = false;
                         vh.downX = event.getX();
                         vh.downY = event.getY();
@@ -165,6 +190,26 @@ public class BookmarkAdapter extends BaseAdapter {
                             v.cancelLongPress();
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         }
+                        if (vh.swiping) {
+                            float limit = v.getWidth() * 0.55f;
+                            float translation = dx;
+                            if (Math.abs(translation) > limit) {
+                                translation = Math.signum(translation)
+                                        * (limit + (Math.abs(translation) - limit) * 0.25f);
+                            }
+                            v.setTranslationX(translation);
+                            float progress = Math.min(1f,
+                                    Math.abs(translation) / (swipeThreshold * 1.4f));
+                            TextView hint = translation > 0
+                                    ? vh.swipeLeftHint : vh.swipeRightHint;
+                            TextView other = translation > 0
+                                    ? vh.swipeRightHint : vh.swipeLeftHint;
+                            other.setAlpha(0f);
+                            hint.setAlpha(progress);
+                            float scale = 0.8f + 0.2f * progress;
+                            hint.setScaleX(scale);
+                            hint.setScaleY(scale);
+                        }
                         break;
                     }
                     case MotionEvent.ACTION_UP: {
@@ -177,14 +222,16 @@ public class BookmarkAdapter extends BaseAdapter {
                         v.getParent().requestDisallowInterceptTouchEvent(false);
                         if (swiped) {
                             vh.ignoreClick = true;
-                            listener.onSwipeSelect(bookmark);
+                            animateSwipeBack(v, vh, bookmark, true);
                             return true;
                         }
+                        animateSwipeBack(v, vh, bookmark, false);
                         break;
                     }
                     case MotionEvent.ACTION_CANCEL:
                         vh.swiping = false;
                         v.getParent().requestDisallowInterceptTouchEvent(false);
+                        animateSwipeBack(v, vh, bookmark, false);
                         break;
                 }
                 return false;
@@ -234,6 +281,44 @@ public class BookmarkAdapter extends BaseAdapter {
         return convertView;
     }
 
+    private TextView swipeHint() {
+        TextView hint = Ui.icon(context, Icons.CHECK_CIRCLE, 22f, accent);
+        hint.setGravity(Gravity.CENTER);
+        hint.setBackground(Ui.rounded(context, Catppuccin.withAlpha(accent, 0.18f), 99));
+        hint.setAlpha(0f);
+        hint.setScaleX(0.8f);
+        hint.setScaleY(0.8f);
+        return hint;
+    }
+
+    private void animateSwipeBack(final View card, final ViewHolder vh,
+                                  final Bookmark bookmark, final boolean select) {
+        final int generation = ++vh.swipeGeneration;
+        vh.swipeLeftHint.animate().alpha(0f).setDuration(160).start();
+        vh.swipeRightHint.animate().alpha(0f).setDuration(160).start();
+        card.animate()
+                .translationX(0f)
+                .setDuration(select ? 280 : 180)
+                .setInterpolator(select
+                        ? new OvershootInterpolator(1.4f) : new DecelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        vh.swipeLeftHint.setAlpha(0f);
+                        vh.swipeRightHint.setAlpha(0f);
+                        vh.swipeLeftHint.setScaleX(0.8f);
+                        vh.swipeLeftHint.setScaleY(0.8f);
+                        vh.swipeRightHint.setScaleX(0.8f);
+                        vh.swipeRightHint.setScaleY(0.8f);
+                        if (select && generation == vh.swipeGeneration
+                                && vh.boundId == bookmark.id) {
+                            listener.onSwipeSelect(bookmark);
+                        }
+                    }
+                })
+                .start();
+    }
+
     private ViewHolder createHolder() {
         ViewHolder holder = new ViewHolder();
 
@@ -249,6 +334,19 @@ public class BookmarkAdapter extends BaseAdapter {
         Ui.ripple(holder.card, p.overlay2, 16);
         holder.card.setClickable(true);
         holder.card.setFocusable(true);
+
+        holder.swipeLeftHint = swipeHint();
+        FrameLayout.LayoutParams leftHintParams = new FrameLayout.LayoutParams(
+                Ui.dp(context, 42), Ui.dp(context, 42));
+        leftHintParams.gravity = Gravity.LEFT | Gravity.CENTER_VERTICAL;
+        holder.wrapper.addView(holder.swipeLeftHint, leftHintParams);
+
+        holder.swipeRightHint = swipeHint();
+        FrameLayout.LayoutParams rightHintParams = new FrameLayout.LayoutParams(
+                Ui.dp(context, 42), Ui.dp(context, 42));
+        rightHintParams.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        holder.wrapper.addView(holder.swipeRightHint, rightHintParams);
+
         holder.wrapper.addView(holder.card, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -360,6 +458,10 @@ public class BookmarkAdapter extends BaseAdapter {
         TextView date;
         TextView archivedBadge;
         TextView sharedBadge;
+        TextView swipeLeftHint;
+        TextView swipeRightHint;
+        int boundId;
+        int swipeGeneration;
         boolean ignoreClick;
         float downX;
         float downY;

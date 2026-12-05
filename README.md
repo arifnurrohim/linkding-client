@@ -42,8 +42,8 @@ with favicons, tags, relative dates, and clear unread/shared/archived badges.
   unarchive, share, copy link, and delete.
 - Open links with a chosen browser/app, or configure tap and long-press
   gestures, including **Do nothing**.
-- Multi-select bookmarks for bulk tag, archive, read-state, and delete actions,
-  or swipe a bookmark left or right to select it.
+- Multi-select bookmarks for bulk tag, archive, read-state, share, and delete
+  actions, or swipe a bookmark left or right to select it.
 - Receive links from Android's share sheet.
 - **QuickSave** share target to save a link without opening the editor, with
   configurable unread/shared/archived defaults.

@@ -295,6 +295,33 @@ public class Api {
         }, callback);
     }
 
+    public void setShared(final int id, final boolean shared, final Callback<Bookmark> callback) {
+        exec(new Task<Bookmark>() {
+            @Override
+            public Result<Bookmark> run() throws Exception {
+                JSONObject body = new JSONObject();
+                body.put("shared", shared);
+                HttpURLConnection connection = open("/bookmarks/" + id + "/", "PATCH", body.toString());
+                int code = connection.getResponseCode();
+                String response = readBody(connection);
+                connection.disconnect();
+                if (code == 401 || code == 403) {
+                    return Result.error(code, "Invalid API token");
+                }
+                if (code < 200 || code >= 300) {
+                    return Result.error(code, errorMessage(code, response));
+                }
+                if (response != null && !response.trim().isEmpty()) {
+                    try {
+                        return Result.ok(Bookmark.fromJson(new JSONObject(response)));
+                    } catch (Exception ignored) {
+                    }
+                }
+                return Result.ok(null);
+            }
+        }, callback);
+    }
+
     public void setArchived(final int id, final boolean archived, final Callback<Bookmark> callback) {
         exec(new Task<Bookmark>() {
             @Override
