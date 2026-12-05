@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Do nothing** option for single tap and long press gestures.
 - Renamed the app to **LinkDing-Client**.
 
+### Changed
+
+- Release builds are now signed with a new key. Uninstall any previous LinkDing
+  build before installing 1.0.7.
+
 ## [1.0.6] - 2026-12-04
 
 ### Added
