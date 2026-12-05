@@ -3,15 +3,20 @@ package app.arifnurrohim.linkding;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -34,6 +39,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public class MainActivity extends Activity implements BookmarkAdapter.Listener {
@@ -90,6 +97,12 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
 
     private final List<Bookmark> bookmarks = new ArrayList<>();
     private final List<Tag> tags = new ArrayList<>();
+    private final java.util.Set<Integer> selectedIds = new java.util.LinkedHashSet<>();
+    private int gestureSelectId = -1;
+    private long gestureSelectAt;
+    private LinearLayout header;
+    private LinearLayout selectionBar;
+    private TextView selectionTitle;
 
     private Api.Filter filter = Api.Filter.ALL;
     private String tagFilter;
@@ -150,7 +163,7 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
         root.addView(page, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout header = Ui.horizontal(this);
+        header = Ui.horizontal(this);
         header.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 2));
 
         LinearLayout headerText = Ui.vertical(this);
@@ -188,6 +201,69 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
         header.addView(refreshButton, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
 
         page.addView(header, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        selectionBar = Ui.horizontal(this);
+        selectionBar.setBackgroundColor(p.surface0);
+        selectionBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 6),
+                Ui.dp(this, 8), Ui.dp(this, 6));
+        selectionBar.setVisibility(View.GONE);
+
+        TextView closeSelection = Ui.icon(this, Icons.CLOSE, 20f, p.subtext0);
+        closeSelection.setBackground(Ui.rounded(this, Color.TRANSPARENT, 99));
+        Ui.ripple(closeSelection, p.overlay2, 99);
+        Ui.clickable(closeSelection);
+        closeSelection.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                clearSelection();
+            }
+        });
+        selectionBar.addView(closeSelection, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+
+        selectionTitle = Ui.text(this, "", 15f, p.text, true);
+        LinearLayout.LayoutParams selectionTitleParams = Ui.lp(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        selectionTitleParams.leftMargin = Ui.dp(this, 10);
+        selectionBar.addView(selectionTitle, selectionTitleParams);
+
+        TextView selectTags = Ui.icon(this, Icons.TAG, 20f, p.subtext0);
+        selectTags.setBackground(Ui.rounded(this, Color.TRANSPARENT, 99));
+        Ui.ripple(selectTags, p.overlay2, 99);
+        Ui.clickable(selectTags);
+        selectTags.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                promptAddTags();
+            }
+        });
+        selectionBar.addView(selectTags, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+
+        TextView bulkEdit = Ui.icon(this, Icons.EDIT, 20f, p.subtext0);
+        bulkEdit.setBackground(Ui.rounded(this, Color.TRANSPARENT, 99));
+        Ui.ripple(bulkEdit, p.overlay2, 99);
+        Ui.clickable(bulkEdit);
+        bulkEdit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showBulkEditSheet();
+            }
+        });
+        selectionBar.addView(bulkEdit, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+
+        TextView bulkDelete = Ui.icon(this, Icons.DELETE, 20f, p.red);
+        bulkDelete.setBackground(Ui.rounded(this, Color.TRANSPARENT, 99));
+        Ui.ripple(bulkDelete, p.overlay2, 99);
+        Ui.clickable(bulkDelete);
+        bulkDelete.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmBulkDelete();
+            }
+        });
+        selectionBar.addView(bulkDelete, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+
+        page.addView(selectionBar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         searchBar = Ui.horizontal(this);
@@ -567,6 +643,7 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
     }
 
     private void switchTab(int tab) {
+        if (isSelecting()) clearSelection();
         currentTab = tab;
         bookmarksPage.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
         tagsPage.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
@@ -719,6 +796,7 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
         final int requestOffset = reset ? 0 : offset;
 
         if (reset) {
+            if (isSelecting()) clearSelection();
             offset = 0;
             hasMore = true;
             booksError = null;
@@ -918,11 +996,111 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
 
     @Override
     public void onOpen(Bookmark bookmark) {
+        performGesture(Prefs.getTapAction(this), bookmark);
+    }
+
+    @Override
+    public void onLongPress(Bookmark bookmark, View anchor) {
+        performGesture(Prefs.getLongPressAction(this), bookmark);
+    }
+
+    @Override
+    public void onToggleSelection(Bookmark bookmark) {
+        if (bookmark != null && bookmark.id == gestureSelectId
+                && SystemClock.uptimeMillis() - gestureSelectAt < 800) {
+            return;
+        }
+        toggleSelection(bookmark);
+    }
+
+    private void performGesture(String action, Bookmark bookmark) {
+        if ("open_with".equals(action)) {
+            openLink(bookmark, true);
+        } else if ("select".equals(action)) {
+            selectFromGesture(bookmark);
+        } else if ("menu".equals(action)) {
+            onMenu(bookmark, null);
+        } else {
+            openLink(bookmark, false);
+        }
+    }
+
+    private void selectFromGesture(Bookmark bookmark) {
+        if (bookmark == null) return;
+        gestureSelectId = bookmark.id;
+        gestureSelectAt = SystemClock.uptimeMillis();
+        selectedIds.add(bookmark.id);
+        updateSelectionUi();
+    }
+
+    private void openLink(Bookmark bookmark, boolean chooseApp) {
+        if (chooseApp || Prefs.askBrowser(this)) {
+            showOpenWith(bookmark);
+            return;
+        }
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(bookmark.url)));
+            startActivity(viewIntent(bookmark.url));
         } catch (Exception e) {
             Ui.snack(this, "No app can open this link.");
         }
+    }
+
+    private static Intent viewIntent(String url) {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        Uri uri = Uri.parse(url);
+        String scheme = uri.getScheme();
+        if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+            intent.setDataAndType(uri, "text/html");
+        } else {
+            intent.setData(uri);
+        }
+        return intent;
+    }
+
+    private void showOpenWith(Bookmark bookmark) {
+        final Intent view = viewIntent(bookmark.url);
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> resolved = pm.queryIntentActivities(view, PackageManager.MATCH_ALL);
+        List<Dialogs.AppItem> apps = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (ResolveInfo info : resolved) {
+            if (info.activityInfo == null) continue;
+            final String pkg = info.activityInfo.packageName;
+            final String name = info.activityInfo.name;
+            if (pkg == null || name == null || pkg.equals(getPackageName())) continue;
+            if (!seen.add(pkg + "/" + name)) continue;
+            final Intent target = new Intent(view);
+            target.setComponent(new ComponentName(pkg, name));
+            CharSequence label = info.loadLabel(pm);
+            Drawable icon = info.loadIcon(pm);
+            if (icon == null) icon = pm.getDefaultActivityIcon();
+            apps.add(new Dialogs.AppItem(icon,
+                    label != null ? label.toString() : pkg, new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivity(target);
+                    } catch (Exception e) {
+                        Ui.snack(MainActivity.this, "No app can open this link.");
+                    }
+                }
+            }));
+        }
+        if (apps.isEmpty()) {
+            try {
+                startActivity(view);
+            } catch (Exception e) {
+                Ui.snack(this, "No app can open this link.");
+            }
+            return;
+        }
+        Collections.sort(apps, new Comparator<Dialogs.AppItem>() {
+            @Override
+            public int compare(Dialogs.AppItem a, Dialogs.AppItem b) {
+                return a.label.compareToIgnoreCase(b.label);
+            }
+        });
+        Dialogs.appChooser(this, "Open link with", bookmark.readableUrl(), apps);
     }
 
     @Override
@@ -932,7 +1110,19 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
                 new Runnable() {
                     @Override
                     public void run() {
-                        onOpen(bookmark);
+                        openLink(bookmark, false);
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.CHECK_CIRCLE, "Select bookmark", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isSelecting()) {
+                            selectedIds.add(bookmark.id);
+                            updateSelectionUi();
+                        } else {
+                            toggleSelection(bookmark);
+                        }
                     }
                 }));
         items.add(new Dialogs.Item(Icons.EDIT, "Edit bookmark", p.text, false,
@@ -980,6 +1170,203 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
                     }
                 }));
         Dialogs.sheet(this, bookmark.displayTitle(), bookmark.readableUrl(), items);
+    }
+
+    private boolean isSelecting() {
+        return !selectedIds.isEmpty();
+    }
+
+    private void toggleSelection(Bookmark bookmark) {
+        if (bookmark == null) return;
+        if (!selectedIds.remove(bookmark.id)) selectedIds.add(bookmark.id);
+        updateSelectionUi();
+    }
+
+    private void clearSelection() {
+        if (selectedIds.isEmpty()) return;
+        selectedIds.clear();
+        updateSelectionUi();
+    }
+
+    private void updateSelectionUi() {
+        boolean selecting = isSelecting();
+        boolean isBookmarks = currentTab == 0;
+        selectionBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        header.setVisibility(selecting ? View.GONE : View.VISIBLE);
+        searchBar.setVisibility(selecting || !isBookmarks ? View.GONE : View.VISIBLE);
+        chipsScroll.setVisibility(selecting || !isBookmarks ? View.GONE : View.VISIBLE);
+        sortButton.setVisibility(selecting || !isBookmarks ? View.GONE : View.VISIBLE);
+        refreshButton.setVisibility(selecting || currentTab == 2 ? View.GONE : View.VISIBLE);
+        fab.setVisibility(selecting || !isBookmarks ? View.GONE : View.VISIBLE);
+        bottomNav.setVisibility(selecting ? View.GONE : View.VISIBLE);
+        if (selecting) {
+            selectionTitle.setText(selectedIds.size() + " selected");
+        }
+        if (adapter != null) adapter.setSelection(selectedIds, selecting);
+    }
+
+    private List<Bookmark> selectedBookmarks() {
+        List<Bookmark> result = new ArrayList<>();
+        for (Bookmark bookmark : bookmarks) {
+            if (selectedIds.contains(bookmark.id)) result.add(bookmark);
+        }
+        return result;
+    }
+
+    private void showBulkEditSheet() {
+        final List<Bookmark> targets = selectedBookmarks();
+        if (targets.isEmpty()) {
+            clearSelection();
+            return;
+        }
+        List<Dialogs.Item> items = new ArrayList<>();
+        items.add(new Dialogs.Item(Icons.TAG, "Add tags", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        promptAddTags();
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.DONE, "Mark as read", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        bulkSetUnread(targets, false);
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.BOOKMARK_BORDER, "Mark as unread", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        bulkSetUnread(targets, true);
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.ARCHIVE, "Archive", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        bulkSetArchived(targets, true);
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.UNARCHIVE, "Unarchive", p.text, false,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        bulkSetArchived(targets, false);
+                    }
+                }));
+        items.add(new Dialogs.Item(Icons.DELETE, "Delete", p.red, true,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        confirmBulkDelete();
+                    }
+                }));
+        Dialogs.sheet(this, targets.size() + " selected",
+                "Apply an action to every selected bookmark", items);
+    }
+
+    private void promptAddTags() {
+        final List<Bookmark> targets = selectedBookmarks();
+        if (targets.isEmpty()) return;
+        Dialogs.input(this, "Add tags",
+                "Separate multiple tags with commas or spaces.",
+                "tag1, tag2", "Add", new Dialogs.TextCallback() {
+                    @Override
+                    public void onText(String value) {
+                        List<String> newTags = parseTags(value);
+                        if (!newTags.isEmpty()) bulkAddTags(targets, newTags);
+                    }
+                });
+    }
+
+    private List<String> parseTags(String value) {
+        java.util.LinkedHashSet<String> tags = new java.util.LinkedHashSet<>();
+        for (String tag : value.split("[,\\s]+")) {
+            String trimmed = tag.trim();
+            if (!trimmed.isEmpty()) tags.add(trimmed);
+        }
+        return new ArrayList<>(tags);
+    }
+
+    private void bulkAddTags(final List<Bookmark> targets, final List<String> newTags) {
+        final int[] remaining = {targets.size()};
+        final boolean[] failed = {false};
+        for (final Bookmark bookmark : targets) {
+            for (String tag : newTags) {
+                if (!bookmark.tags.contains(tag)) bookmark.tags.add(tag);
+            }
+            api.save(bookmark, false, new Api.Callback<Bookmark>() {
+                @Override
+                public void onResult(Api.Result<Bookmark> result) {
+                    if (!result.ok) failed[0] = true;
+                    finishBulkStep(remaining, failed, "Tags added");
+                }
+            });
+        }
+    }
+
+    private void bulkSetUnread(final List<Bookmark> targets, final boolean unread) {
+        final int[] remaining = {targets.size()};
+        final boolean[] failed = {false};
+        for (Bookmark bookmark : targets) {
+            api.setUnread(bookmark.id, unread, new Api.Callback<Bookmark>() {
+                @Override
+                public void onResult(Api.Result<Bookmark> result) {
+                    if (!result.ok) failed[0] = true;
+                    finishBulkStep(remaining, failed,
+                            unread ? "Marked as unread" : "Marked as read");
+                }
+            });
+        }
+    }
+
+    private void bulkSetArchived(final List<Bookmark> targets, final boolean archived) {
+        final int[] remaining = {targets.size()};
+        final boolean[] failed = {false};
+        for (Bookmark bookmark : targets) {
+            api.setArchived(bookmark.id, archived, new Api.Callback<Bookmark>() {
+                @Override
+                public void onResult(Api.Result<Bookmark> result) {
+                    if (!result.ok) failed[0] = true;
+                    finishBulkStep(remaining, failed,
+                            archived ? "Bookmarks archived" : "Bookmarks unarchived");
+                }
+            });
+        }
+    }
+
+    private void confirmBulkDelete() {
+        final List<Bookmark> targets = selectedBookmarks();
+        if (targets.isEmpty()) return;
+        Dialogs.confirm(this, "Delete " + targets.size() + " bookmark"
+                        + (targets.size() == 1 ? "?" : "s?"),
+                "These bookmarks will be removed from your Linkding server.",
+                "Delete", true, new Runnable() {
+                    @Override
+                    public void run() {
+                        final int[] remaining = {targets.size()};
+                        final boolean[] failed = {false};
+                        for (Bookmark bookmark : targets) {
+                            api.delete(bookmark.id, new Api.Callback<Boolean>() {
+                                @Override
+                                public void onResult(Api.Result<Boolean> result) {
+                                    if (!result.ok) failed[0] = true;
+                                    finishBulkStep(remaining, failed, "Bookmarks deleted");
+                                }
+                            });
+                        }
+                    }
+                });
+    }
+
+    private void finishBulkStep(int[] remaining, boolean[] failed, String successMessage) {
+        remaining[0]--;
+        if (remaining[0] > 0) return;
+        if (isFinishing()) return;
+        Ui.snack(this, failed[0] ? "Some bookmarks could not be updated." : successMessage);
+        clearSelection();
+        loadBookmarks(true);
     }
 
     private void setUnread(final Bookmark bookmark, final boolean unread) {
@@ -1206,6 +1593,10 @@ public class MainActivity extends Activity implements BookmarkAdapter.Listener {
 
     @Override
     public void onBackPressed() {
+        if (isSelecting()) {
+            clearSelection();
+            return;
+        }
         if (currentTab != 0) {
             switchTab(0);
             return;

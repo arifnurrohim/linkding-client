@@ -23,10 +23,15 @@ public final class Prefs {
     private static final String KEY_QUICK_UNREAD = "quick_unread";
     private static final String KEY_QUICK_SHARED = "quick_shared";
     private static final String KEY_QUICK_ARCHIVED = "quick_archived";
+    private static final String KEY_TAP_ACTION = "tap_action";
+    private static final String KEY_LONG_ACTION = "long_press_action";
+    private static final String KEY_ASK_BROWSER = "ask_browser";
 
     public static final String DEFAULT_FLAVOR = "mocha";
     public static final String DEFAULT_ACCENT = "mauve";
     public static final String DEFAULT_SORT = "-date_added";
+    public static final String DEFAULT_TAP_ACTION = "open";
+    public static final String DEFAULT_LONG_ACTION = "menu";
 
     private Prefs() {
     }
@@ -245,6 +250,30 @@ public final class Prefs {
 
     public static void setQuickArchived(Context context, boolean value) {
         prefs(context).edit().putBoolean(KEY_QUICK_ARCHIVED, value).apply();
+    }
+
+    public static String getTapAction(Context context) {
+        return prefs(context).getString(KEY_TAP_ACTION, DEFAULT_TAP_ACTION);
+    }
+
+    public static void setTapAction(Context context, String action) {
+        prefs(context).edit().putString(KEY_TAP_ACTION, action).apply();
+    }
+
+    public static String getLongPressAction(Context context) {
+        return prefs(context).getString(KEY_LONG_ACTION, DEFAULT_LONG_ACTION);
+    }
+
+    public static void setLongPressAction(Context context, String action) {
+        prefs(context).edit().putString(KEY_LONG_ACTION, action).apply();
+    }
+
+    public static boolean askBrowser(Context context) {
+        return prefs(context).getBoolean(KEY_ASK_BROWSER, false);
+    }
+
+    public static void setAskBrowser(Context context, boolean value) {
+        prefs(context).edit().putBoolean(KEY_ASK_BROWSER, value).apply();
     }
 
     public static void clear(Context context) {
