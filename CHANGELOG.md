@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-12-06
+
+### Changed
+
+- Favicons are now off by default, so bookmark hostnames are not sent to
+  Google unless the feature is explicitly enabled.
+- Added Fastlane metadata for app store listings.
+
 ## [1.0.7] - 2026-12-05
 
 ### Added
@@ -106,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Four Catppuccin flavors and fourteen accent colors with live preview.
 - Optional favicons and self-signed certificate support.
 
+[1.0.8]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/arifnurrohim/linkding-client/compare/v1.0.4...v1.0.5

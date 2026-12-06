@@ -1,0 +1,36 @@
+LinkDing-Client is a calm, native Android client for your self-hosted
+Linkding bookmark server. It is written in Java against the Android framework
+and does not use AndroidX, Jetpack Compose, or a third-party runtime library.
+
+Features:
+- Connect to any Linkding instance with a server URL and API token.
+- Save multiple accounts and switch between servers from Settings.
+- Back up saved accounts to an XML file and restore them later.
+- Browse bookmarks with pull-to-refresh and paginated infinite scrolling.
+- Filter by All, Unread, Archived, or Shared.
+- Search bookmarks, or browse and search tags.
+- Sort by newest, oldest, recently modified, or title.
+- Add and edit bookmarks with URL, title, description, tags, notes, and
+  unread/shared/archived state.
+- Detect duplicate URLs through the Linkding check endpoint.
+- Open, edit, mark read/unread, archive, unarchive, share, copy, and delete
+  bookmarks.
+- Multi-select bookmarks for bulk tag, archive, read-state, share, and delete
+  actions, or swipe a bookmark left or right to select it.
+- Receive links from Android's share sheet.
+- QuickSave share target for saving a link without opening the editor.
+- Four Catppuccin flavors and fourteen accent colors with live preview.
+- Optional favicon loading and self-signed certificate support.
+- No analytics, ads, or external account.
+
+Privacy:
+- Bookmark data comes from, and is written back to, your Linkding server.
+- There is no LinkDing backend, telemetry, or analytics.
+- Favicons are off by default. When enabled, the hostname of each visible
+  bookmark is sent to Google's favicon service to fetch an icon.
+- Cleartext HTTP is allowed so local and self-hosted servers can be used.
+  Prefer HTTPS whenever possible.
+- Trust self-signed certificates is opt-in and disables normal TLS certificate
+  and hostname validation for the Linkding connection.
+
+LinkDing-Client is not affiliated with Linkding.

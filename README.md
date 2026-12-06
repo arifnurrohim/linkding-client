@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg">
-  <img alt="Version 1.0.7" src="https://img.shields.io/badge/version-1.0.7-cba6f7">
+  <img alt="Version 1.0.8" src="https://img.shields.io/badge/version-1.0.8-cba6f7">
 </p>
 
 LinkDing is a small, dependency-light Android app for browsing and managing a
@@ -49,9 +49,9 @@ with favicons, tags, relative dates, and clear unread/shared/archived badges.
   configurable unread/shared/archived defaults.
 - Four Catppuccin flavors (Latte, Frappé, Macchiato, Mocha) and fourteen
   accent colors, with a live preview in Settings.
-- Optional favicon loading and self-signed certificate support.
+- Optional favicon loading, off by default, and self-signed certificate support.
 - Test the server connection or disconnect from Settings.
-- No analytics, ads, tracking, or external account.
+- No analytics, ads, or external account.
 
 ## Screenshots
 
@@ -252,6 +252,7 @@ src/main/res/               Icons, strings, and resources
 .github/workflows/          CI build and tagged release workflows
 docs/icon.png               README icon
 docs/screenshots/           README screenshots
+fastlane/metadata/android/  App store listing metadata
 build.sh                    Build, align, and sign script
 tools/make_icons.py         Optional launcher icon generator
 ```
@@ -260,9 +261,10 @@ tools/make_icons.py         Optional launcher icon generator
 
 - Bookmark data comes from, and is written back to, your Linkding server.
 - There is no LinkDing backend, telemetry, or analytics.
-- When **Show favicons** is enabled, the hostname of each visible bookmark is
-  sent to Google's favicon service (`google.com/s2/favicons`) to fetch an icon.
-  Disable the option if you do not want that request.
+- **Show favicons** is off by default. When enabled, the hostname of each
+  visible bookmark is sent to Google's favicon service
+  (`google.com/s2/favicons`) to fetch an icon. Leave the option off if you do
+  not want that request.
 - **Trust self-signed certificates** disables normal TLS certificate and
   hostname validation for the Linkding connection. Leave it off unless you
   understand the risk.

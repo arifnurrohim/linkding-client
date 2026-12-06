@@ -205,7 +205,7 @@ public final class Prefs {
     }
 
     public static boolean showFavicons(Context context) {
-        return prefs(context).getBoolean(KEY_FAVICONS, true);
+        return prefs(context).getBoolean(KEY_FAVICONS, false);
     }
 
     public static void setShowFavicons(Context context, boolean value) {

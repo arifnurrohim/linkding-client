@@ -82,7 +82,7 @@ public class SettingsPage {
         behavior.setPadding(Ui.dp(activity, 15), Ui.dp(activity, 4),
                 Ui.dp(activity, 15), Ui.dp(activity, 4));
         behavior.addView(toggleRow(Icons.LINK, "Show favicons",
-                "Load site icons for each bookmark",
+                "Optional; sends site hostnames to Google",
                 Prefs.showFavicons(activity), new ToggleAction() {
                     @Override
                     public void onChanged(boolean value) {
@@ -237,7 +237,7 @@ public class SettingsPage {
         appLabelsParams.leftMargin = Ui.dp(activity, 12);
         appRow.addView(appLabels, appLabelsParams);
         appLabels.addView(Ui.text(activity, "LinkDing-Client", 17f, p.text, true));
-        TextView version = Ui.text(activity, "Version 1.0.7 · app.arifnurrohim.linkding",
+        TextView version = Ui.text(activity, "Version 1.0.8 · app.arifnurrohim.linkding",
                 11.5f, p.overlay1);
         LinearLayout.LayoutParams versionParams = Ui.lp(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

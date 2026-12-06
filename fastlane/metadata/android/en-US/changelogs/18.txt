@@ -1,0 +1,1 @@
+Favicons are now off by default, so bookmark hostnames are not sent to Google unless you enable the feature.
